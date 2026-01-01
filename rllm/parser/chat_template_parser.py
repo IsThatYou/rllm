@@ -508,7 +508,6 @@ class QwenChatTemplateParser(ChatTemplateParser):
 
     def parse_completion(self, completion_ids):
         completion_text = self.tokenizer.decode(completion_ids, skip_special_tokens=False)
-
         if completion_text.count("</think>") == 1:
             reasoning, _, content = completion_text.partition("</think>")
             if reasoning.startswith("<think>"):
@@ -523,9 +522,14 @@ class QwenChatTemplateParser(ChatTemplateParser):
             # generation was cut short during reasoning
             reasoning = completion_text
             if reasoning.startswith("<think>"):
+                # og case
                 reasoning = reasoning[len("<think>") :]
-            reasoning = reasoning.strip()
-            content = ""
+                reasoning = reasoning.strip()
+                content = ""
+            else:
+                # the model is not a thinking model
+                reasoning = ""
+                content = completion_text
         else:
             # thinking is disabled, so everything is content
             reasoning = ""
@@ -535,7 +539,6 @@ class QwenChatTemplateParser(ChatTemplateParser):
             if content.endswith(self.eot_token):
                 content = content[: -len(self.eot_token)]
             content = content.strip()
-
         if content:
             # parse tool calls from content
             tool_calls = self.tool_parser.parse(content)
@@ -545,6 +548,8 @@ class QwenChatTemplateParser(ChatTemplateParser):
             content = content.strip()
         else:
             tool_calls = []
+
+        print(f"------\nParsed completion: content='{content}', reasoning='{reasoning}', tool_calls={tool_calls}\n------")
 
         return {
             "content": content,
